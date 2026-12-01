@@ -1,0 +1,2553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property & Tenant Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @media print {
+            body { background: #ffffff !important; color: #0f172a !important; }
+            header, nav, .no-print, #tab-ledger, #tab-maintenance, footer, #toast { display: none !important; }
+            #tab-report { display: block !important; margin: 0 !important; padding: 0 !important; }
+            .print-clean { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+            .print-header { display: block !important; }
+            @page { margin: 12mm; size: auto; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-900 to-emerald-700 flex items-center justify-center text-white shadow-md shadow-emerald-900/20 border border-orange-500/30">
+                    <i class="fa-solid fa-building-user text-lg text-orange-400"></i>
+                </div>
+                <div>
+                    <h1 id="app-brand-title" class="text-lg font-bold text-slate-900 tracking-tight leading-snug">Property & Tenant Manager</h1>
+                    <p id="app-brand-subtitle" class="text-xs text-slate-500 font-medium">Rental Portfolio & Monthly Cash Flow Dashboard</p>
+                </div>
+            </div>
+
+            <!-- Header Action Buttons -->
+            <div class="flex items-center flex-wrap gap-2">
+                <!-- Portfolio / Owner Switcher -->
+                <div class="flex items-center bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 shadow-xs">
+                    <i class="fa-solid fa-briefcase text-emerald-800 text-xs mr-1.5"></i>
+                    <label for="owner-switcher" class="sr-only">Active Portfolio / Owner</label>
+                    <select id="owner-switcher" onchange="onOwnerSwitch(this.value)" class="bg-transparent text-emerald-950 font-bold text-xs sm:text-sm focus:outline-none cursor-pointer pr-1">
+                        <option value="ALL">All Portfolios</option>
+                    </select>
+                </div>
+
+                <button onclick="openSettingsModal()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-gear text-slate-600"></i>
+                    <span>Settings</span>
+                </button>
+                <button onclick="exportData()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-cloud-arrow-down text-emerald-700"></i>
+                    <span>Export / Backup</span>
+                </button>
+                <label class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5 shadow-xs cursor-pointer">
+                    <i class="fa-solid fa-cloud-arrow-up text-orange-600"></i>
+                    <span>Import</span>
+                    <input type="file" id="import-file" accept=".json" onchange="importData(event)" class="hidden">
+                </label>
+                <button onclick="openBulkModal()" class="px-3.5 py-2 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-sm flex items-center gap-1.5" title="Quickly add multiple units for a building">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Bulk Add Units</span>
+                </button>
+                <button onclick="openModal()" class="px-4 py-2 bg-gradient-to-r from-emerald-900 to-emerald-700 hover:from-emerald-950 hover:to-emerald-800 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-md shadow-emerald-900/20 flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus text-orange-400"></i>
+                    <span>Add Unit</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-grow w-full space-y-5">
+
+        <!-- Active Reporting Month Bar -->
+        <section class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-white p-3.5 sm:p-4 rounded-2xl shadow-md flex flex-col md:flex-row items-center justify-between gap-3 no-print">
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-400 shrink-0">
+                    <i class="fa-solid fa-calendar-days"></i>
+                </div>
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-emerald-300 block">Active Tracking Period</span>
+                    <h2 id="active-month-label" class="text-base sm:text-lg font-bold tracking-tight text-white">December 2026</h2>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
+                <div class="flex items-center bg-emerald-950/60 border border-emerald-700/80 rounded-xl p-1">
+                    <button onclick="changeMonth(-1)" class="px-2.5 py-1.5 hover:bg-emerald-800 rounded-lg text-xs font-semibold text-emerald-100 transition flex items-center gap-1" title="Previous Month">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        <span class="hidden sm:inline">Prev</span>
+                    </button>
+                    <input type="month" id="month-selector" onchange="onMonthPickerChange(this.value)" class="bg-transparent text-white font-semibold text-xs sm:text-sm px-2 py-1 focus:outline-none cursor-pointer [color-scheme:dark]">
+                    <button onclick="changeMonth(1)" class="px-2.5 py-1.5 hover:bg-emerald-800 rounded-lg text-xs font-semibold text-emerald-100 transition flex items-center gap-1" title="Next Month">
+                        <span class="hidden sm:inline">Next</span>
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="resetMonthToPending()" class="px-3 py-2 bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-600/60 text-emerald-100 rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Set all units in this month to Pending">
+                        <i class="fa-solid fa-rotate-left text-orange-400"></i>
+                        <span>Reset Month to Pending</span>
+                    </button>
+                    <button onclick="switchTab('report')" class="px-3.5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>View Monthly Report</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- KPI Summary Cards Grid (8 Cards) -->
+        <section class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 no-print">
+            <!-- 1. Total Properties -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Units</p>
+                    <h3 id="kpi-total-units" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0</h3>
+                    <p id="kpi-occupancy" class="text-xs text-emerald-700 font-semibold mt-0.5">0% Occupied</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-city"></i>
+                </div>
+            </div>
+
+            <!-- 2. Monthly Rent Roll -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Scheduled Rent</p>
+                    <h3 id="kpi-total-rent" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">$0</h3>
+                    <p id="kpi-month-tag-1" class="text-xs text-slate-500 font-medium mt-0.5">Selected month</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+            </div>
+
+            <!-- 3. Collected Rent -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Collected Rent</p>
+                    <h3 id="kpi-collected-rent" class="text-xl sm:text-2xl font-bold text-emerald-700 mt-1">$0</h3>
+                    <p id="kpi-collection-rate" class="text-xs text-emerald-700 font-semibold mt-0.5">0% Collected</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+
+            <!-- 4. Pending / Late Revenue -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending / Late</p>
+                    <h3 id="kpi-outstanding-rent" class="text-xl sm:text-2xl font-bold text-orange-600 mt-1">$0</h3>
+                    <p id="kpi-outstanding-count" class="text-xs text-slate-500 font-medium mt-0.5">0 units unpaid</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            </div>
+
+            <!-- 5. Total Pets -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pets Registered</p>
+                    <h3 id="kpi-total-pets" class="text-xl sm:text-2xl font-bold text-indigo-600 mt-1">0</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Units with pets</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-paw"></i>
+                </div>
+            </div>
+
+            <!-- 6. Insured Units -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Renter's Insurance</p>
+                    <h3 id="kpi-total-insured" class="text-xl sm:text-2xl font-bold text-sky-600 mt-1">0</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Active policies</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+            </div>
+
+            <!-- 7. Expiring Leases -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expiring Soon</p>
+                    <h3 id="kpi-expiring-leases" class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">0</h3>
+                    <p class="text-xs text-slate-500 font-medium mt-0.5">Within 60 days</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-clock"></i>
+                </div>
+            </div>
+
+            <!-- 8. Monthly Maintenance & Net -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Month Expenses</p>
+                    <h3 id="kpi-total-maint" class="text-xl sm:text-2xl font-bold text-rose-600 mt-1">$0</h3>
+                    <p id="kpi-net-cashflow" class="text-xs text-emerald-700 font-semibold mt-0.5">Net: $0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex flex-wrap border-b border-slate-200 gap-4 sm:gap-6 no-print">
+            <button onclick="switchTab('ledger')" id="tab-btn-ledger" class="pb-3 font-semibold text-xs sm:text-sm border-b-2 border-emerald-800 text-emerald-900 transition flex items-center gap-2">
+                <i class="fa-solid fa-table-list"></i>
+                <span>Monthly Rent &amp; Tenant Ledger</span>
+            </button>
+            <button onclick="switchTab('maintenance')" id="tab-btn-maintenance" class="pb-3 font-semibold text-xs sm:text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center gap-2">
+                <i class="fa-solid fa-toolbox"></i>
+                <span>Maintenance &amp; Expenses</span>
+            </button>
+            <button onclick="switchTab('report')" id="tab-btn-report" class="pb-3 font-semibold text-xs sm:text-sm border-b-2 border-transparent text-slate-500 hover:text-orange-600 transition flex items-center gap-2">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+                <span>Monthly Report</span>
+            </button>
+        </nav>
+
+        <!-- TAB 1: PROPERTIES & TENANTS LEDGER -->
+        <div id="tab-ledger" class="space-y-4">
+            <!-- Toolbar: Search, City Filter, Tag Filter, Lease Filter, Status/Compliance Filter -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-3">
+                <div class="relative w-full lg:w-64">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    </span>
+                    <input type="text" id="search-input" oninput="renderTable()" placeholder="Search units, tenants, notes..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-start lg:justify-end">
+                    <!-- City Filter -->
+                    <select id="city-filter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="ALL">All Cities</option>
+                    </select>
+
+                    <!-- Tag Filter -->
+                    <select id="tag-filter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="ALL">All Tags</option>
+                    </select>
+
+                    <!-- Lease Type Filter -->
+                    <select id="lease-type-filter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="ALL">All Lease Types</option>
+                        <option value="Fixed Lease">Fixed Lease</option>
+                        <option value="Month-to-Month">Month-to-Month</option>
+                    </select>
+
+                    <!-- Status & Compliance Filter -->
+                    <select id="status-filter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="ALL">All Statuses &amp; Flags</option>
+                        <option value="On Time">🟢 On Time</option>
+                        <option value="Pending">🟡 Pending</option>
+                        <option value="Late">🔴 Late</option>
+                        <option value="WITH_PETS">🐾 With Pets</option>
+                        <option value="INSURED">🛡️ Insured Only</option>
+                        <option value="UNINSURED">⚠️ Missing Insurance</option>
+                        <option value="EXPIRING">⏰ Expiring (&le;60d)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-4">Property / Unit</th>
+                                <th class="py-3 px-3">Owner &amp; Location</th>
+                                <th class="py-3 px-3">Tenant &amp; Contact</th>
+                                <th class="py-3 px-3">Lease &amp; Deposit</th>
+                                <th class="py-3 px-3">Rent / Paid</th>
+                                <th class="py-3 px-3">Month Status</th>
+                                <th class="py-3 px-3 text-center">Pet / Ins.</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledger-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden p-12 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <h4 class="font-bold text-slate-700 text-base">No properties found</h4>
+                    <p class="text-slate-400 text-xs mt-1">Try adjusting your search or filters, or add a new property.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: MAINTENANCE & EXPENSES -->
+        <div id="tab-maintenance" class="space-y-4 hidden">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-sm sm:text-base">Repair &amp; Expense Log</h3>
+                    <p id="maint-scope-subtitle" class="text-xs text-slate-500">Track maintenance costs across your portfolio units.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="maint-period-filter" onchange="renderMaintenanceTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="ACTIVE_MONTH">Active Month Only</option>
+                        <option value="ALL">All Time Logs</option>
+                    </select>
+                    <button onclick="openMaintModal()" class="px-4 py-2 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus text-orange-400"></i>
+                        <span>Log Expense</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider text-[11px]">
+                                <th class="py-3 px-4">Property / Unit</th>
+                                <th class="py-3 px-3">Owner</th>
+                                <th class="py-3 px-3">City</th>
+                                <th class="py-3 px-3">Issue / Description</th>
+                                <th class="py-3 px-3">Date</th>
+                                <th class="py-3 px-3">Cost</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maint-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: MONTHLY REPORT VIEW -->
+        <div id="tab-report" class="space-y-5 hidden">
+            <!-- Report Action Bar -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print-clean">
+                    <div class="flex items-center flex-wrap gap-2">
+                        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-900 text-white">Executive Statement</span>
+                        <span id="report-owner-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-white">All Portfolios</span>
+                        <span id="report-period-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-orange-100 text-orange-800">December 2026</span>
+                    </div>
+                    <h2 id="report-main-heading" class="text-lg sm:text-xl font-bold text-slate-900 mt-1.5">Monthly Portfolio Performance Report</h2>
+                    <p id="report-generated-date" class="text-xs text-slate-500">Generated on December 1, 2026</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <button onclick="downloadMonthlyCSV()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs sm:text-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-csv text-emerald-700"></i>
+                        <span>Download CSV</span>
+                    </button>
+                    <button onclick="window.print()" class="px-4 py-2 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Print / Save as PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 1. Executive Financial Summary Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 print-clean">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Scheduled Gross Rent</span>
+                    <span id="rep-gross-rent" class="text-lg sm:text-xl font-bold text-slate-900 mt-1 block">$0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Collected Rent</span>
+                    <span id="rep-collected-rent" class="text-lg sm:text-xl font-bold text-emerald-700 mt-1 block">$0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pending Rent</span>
+                    <span id="rep-pending-rent" class="text-lg sm:text-xl font-bold text-amber-600 mt-1 block">$0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Late / Uncollected</span>
+                    <span id="rep-late-rent" class="text-lg sm:text-xl font-bold text-rose-600 mt-1 block">$0</span>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Maintenance Spend</span>
+                    <span id="rep-maint-spend" class="text-lg sm:text-xl font-bold text-slate-700 mt-1 block">$0</span>
+                </div>
+                <div class="bg-emerald-950 text-white p-4 rounded-2xl border border-emerald-800 shadow-xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block">Net Operating Cash</span>
+                    <span id="rep-net-cash" class="text-lg sm:text-xl font-bold text-orange-400 mt-1 block">$0</span>
+                    <span id="rep-collection-rate" class="text-[11px] text-emerald-200 font-medium block mt-0.5">0% Collection Rate</span>
+                </div>
+            </div>
+
+            <!-- Owner / Portfolio Breakdown (Shown when All Portfolios is active) -->
+            <div id="rep-owner-breakdown-card" class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-clean">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-briefcase text-emerald-800"></i>
+                        <span>Portfolio / Owner Financial Breakdown</span>
+                    </h3>
+                    <span class="text-[11px] text-slate-400 font-medium">Switch owner in top bar for individual owner statement</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider text-[10px]">
+                                <th class="py-2.5 px-3.5">Owner / Portfolio Group</th>
+                                <th class="py-2.5 px-2.5 text-center">Units</th>
+                                <th class="py-2.5 px-2.5 text-right">Scheduled</th>
+                                <th class="py-2.5 px-2.5 text-right">Collected</th>
+                                <th class="py-2.5 px-2.5 text-right">Pending/Late</th>
+                                <th class="py-2.5 px-2.5 text-right">Expenses</th>
+                                <th class="py-2.5 px-3.5 text-right">Net Cash</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rep-owner-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. City-by-City Breakdown & 6-Month Historical Trend -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- City Breakdown Table (7 cols) -->
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-clean">
+                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-map-location-dot text-emerald-800"></i>
+                            <span>City-by-City Financial Breakdown</span>
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider text-[10px]">
+                                    <th class="py-2.5 px-3.5">City</th>
+                                    <th class="py-2.5 px-2.5 text-center">Units</th>
+                                    <th class="py-2.5 px-2.5 text-right">Scheduled</th>
+                                    <th class="py-2.5 px-2.5 text-right">Collected</th>
+                                    <th class="py-2.5 px-2.5 text-right">Pending/Late</th>
+                                    <th class="py-2.5 px-2.5 text-right">Expenses</th>
+                                    <th class="py-2.5 px-3.5 text-right">Net Cash</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rep-city-tbody" class="divide-y divide-slate-100">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 6-Month Historical Trend Summary (5 cols) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 flex flex-col justify-between print-clean">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2 mb-1">
+                            <i class="fa-solid fa-chart-column text-orange-600"></i>
+                            <span>6-Month Cash Flow Trend</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mb-3">Collected Rent vs. Maintenance Expenses (Last 6 Months)</p>
+                        <div id="rep-trend-bars" class="space-y-2.5">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-700 inline-block"></span> Collected Rent</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-orange-500 inline-block"></span> Expenses</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Delinquency & Portfolio Action Items -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 print-clean">
+                <!-- Delinquent / Pending Rent -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
+                    <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between pb-2.5 border-b border-slate-100">
+                        <span class="flex items-center gap-1.5 text-rose-700"><i class="fa-solid fa-circle-exclamation"></i> Unpaid / Pending Rent</span>
+                        <span id="rep-unpaid-badge" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-[11px]">0</span>
+                    </h4>
+                    <div id="rep-unpaid-list" class="mt-3 space-y-2.5 text-xs">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Expiring Leases (<= 60 Days) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
+                    <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between pb-2.5 border-b border-slate-100">
+                        <span class="flex items-center gap-1.5 text-amber-700"><i class="fa-solid fa-calendar-xmark"></i> Leases Expiring (&le;60 Days)</span>
+                        <span id="rep-expiring-badge" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[11px]">0</span>
+                    </h4>
+                    <div id="rep-expiring-list" class="mt-3 space-y-2.5 text-xs">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Missing Renter's Insurance -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
+                    <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between pb-2.5 border-b border-slate-100">
+                        <span class="flex items-center gap-1.5 text-sky-700"><i class="fa-solid fa-shield-virus"></i> Missing Renter's Insurance</span>
+                        <span id="rep-uninsured-badge" class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold text-[11px]">0</span>
+                    </h4>
+                    <div id="rep-uninsured-list" class="mt-3 space-y-2.5 text-xs">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Unit-by-Unit Monthly Rent Roll Statement -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden print-clean">
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-emerald-800"></i>
+                        <span>Unit-by-Unit Monthly Rent Roll Statement</span>
+                    </h3>
+                    <span id="rep-total-deposits-badge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">Total Deposits Held: $0</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider text-[10px]">
+                                <th class="py-2.5 px-3.5">Property / Unit</th>
+                                <th class="py-2.5 px-2.5">Owner</th>
+                                <th class="py-2.5 px-2.5">City</th>
+                                <th class="py-2.5 px-2.5">Tag</th>
+                                <th class="py-2.5 px-2.5">Tenant</th>
+                                <th class="py-2.5 px-2.5">Lease Type</th>
+                                <th class="py-2.5 px-2.5 text-right">Deposit</th>
+                                <th class="py-2.5 px-2.5 text-right">Rent Due</th>
+                                <th class="py-2.5 px-2.5 text-center">Status</th>
+                                <th class="py-2.5 px-2.5 text-right">Paid</th>
+                                <th class="py-2.5 px-3.5 text-right">Month Maint.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rep-rentroll-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer (Neutral copyright without Junior's Pro Finish) -->
+    <footer class="mt-auto py-5 border-t border-slate-200 bg-white text-center text-xs text-slate-400 no-print">
+        <p>&copy; <span id="current-year"></span> Property &amp; Tenant Manager. All rights reserved.</p>
+    </footer>
+
+    <!-- ADD/EDIT PROPERTY MODAL -->
+    <div id="property-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-5 my-8">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900">Add Property &amp; Tenant</h3>
+                    <p id="modal-month-subtitle" class="text-xs text-emerald-700 font-medium">Payment status applies to December 2026</p>
+                </div>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="property-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                <input type="hidden" id="record-id">
+
+                <!-- Property Info -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Property Name / Unit</label>
+                        <input type="text" id="prop-name" required placeholder="e.g., 517 E 3rd St S, Unit B" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">City</label>
+                        <select id="prop-city" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">State</label>
+                        <input type="text" id="prop-state" required value="IA" placeholder="IA" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Owner / Portfolio Group</label>
+                        <select id="prop-owner" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Property Tag / Classification</label>
+                        <select id="prop-tag" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Lease / Document URL</label>
+                        <input type="url" id="doc-link" placeholder="https://drive.google.com/..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Tenant Info -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Tenant Name</label>
+                        <input type="text" id="tenant-name" required placeholder="e.g., Marcus Vance" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Phone</label>
+                        <input type="text" id="tenant-phone" placeholder="641-555-0142" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Email</label>
+                        <input type="email" id="tenant-email" placeholder="tenant@email.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Lease & Financials -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Lease Type</label>
+                        <select id="lease-type" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                            <option value="Fixed Lease">Fixed Lease</option>
+                            <option value="Month-to-Month">Month-to-Month</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Lease Start Date</label>
+                        <input type="date" id="lease-start" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Lease End Date</label>
+                        <input type="date" id="lease-expiration" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Monthly Rent ($)</label>
+                        <input type="number" id="monthly-rent" required min="0" step="0.01" placeholder="1200" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Deposit ($)</label>
+                        <input type="number" id="security-deposit" min="0" step="0.01" placeholder="1200" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Month Status</label>
+                        <select id="payment-status" onchange="syncAmountPaidWithStatus()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                            <option value="On Time">🟢 On Time</option>
+                            <option value="Pending">🟡 Pending</option>
+                            <option value="Late">🔴 Late</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Amount Paid ($)</label>
+                        <input type="number" id="amount-paid" min="0" step="0.01" placeholder="1200" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Payment Date (This Month)</label>
+                        <input type="date" id="payment-date" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Rent Due Day</label>
+                        <input type="text" id="due-date" value="1st of Month" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Notes</label>
+                        <input type="text" id="unit-notes" placeholder="Auto-pay, partial pay, etc." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Checkboxes -->
+                <div class="flex flex-wrap items-center gap-6 pt-1">
+                    <label class="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-slate-700">
+                        <input type="checkbox" id="has-pet" class="w-4 h-4 accent-emerald-800 rounded border-slate-300">
+                        <span>Has Pet?</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-slate-700">
+                        <input type="checkbox" id="has-insurance" class="w-4 h-4 accent-emerald-800 rounded border-slate-300">
+                        <span>Renter's Insurance Verified</span>
+                    </label>
+                </div>
+
+                <!-- Modal Actions -->
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-md">Save Unit &amp; Month Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- BULK / MULTI-UNIT ADD MODAL -->
+    <div id="bulk-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl space-y-5 my-8">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-orange-600"></i>
+                        <span>Bulk Add Multi-Unit Building</span>
+                    </h3>
+                    <p id="bulk-modal-subtitle" class="text-xs text-slate-500 mt-0.5">Set shared building details once, then generate or type multiple units rapidly.</p>
+                </div>
+                <button onclick="closeBulkModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="bulk-form" onsubmit="handleBulkSubmit(event)" class="space-y-4">
+                <!-- Shared Building Defaults -->
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-900 block">1. Shared Building &amp; Default Terms</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Building / Street Address</label>
+                            <input type="text" id="bulk-base-address" required placeholder="e.g., 517 E 3rd St S" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">City</label>
+                            <select id="bulk-city" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">State</label>
+                            <input type="text" id="bulk-state" required value="IA" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Owner / Portfolio</label>
+                            <select id="bulk-owner" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Property Tag</label>
+                            <select id="bulk-tag" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"></select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Default Rent ($)</label>
+                            <input type="number" id="bulk-default-rent" min="0" step="0.01" placeholder="1150" oninput="applyBulkDefaultsToBlankRows()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Default Deposit ($)</label>
+                            <input type="number" id="bulk-default-deposit" min="0" step="0.01" placeholder="1150" oninput="applyBulkDefaultsToBlankRows()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        </div>
+                        <div>
+                            <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[10px]">Default Lease Type</label>
+                            <select id="bulk-default-lease" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                                <option value="Fixed Lease">Fixed Lease</option>
+                                <option value="Month-to-Month">Month-to-Month</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Unit Generator Toolbar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200/80 px-3.5 py-2.5 rounded-2xl">
+                    <span class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles text-orange-600"></i>
+                        <span>2. Unit Rows (<span id="bulk-row-count">4</span> units)</span>
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="generateBulkPreset('LETTERS', 4)" class="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-[11px] font-semibold transition">Units A–D (4)</button>
+                        <button type="button" onclick="generateBulkPreset('NUMBERS', 4)" class="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-[11px] font-semibold transition">Units 1–4</button>
+                        <button type="button" onclick="generateBulkPreset('100S', 6)" class="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-lg text-[11px] font-semibold transition">Units 101–106</button>
+                        <button type="button" onclick="addBulkUnitRow()" class="px-2.5 py-1 bg-emerald-900 hover:bg-emerald-800 text-white rounded-lg text-[11px] font-semibold transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus text-orange-400"></i>
+                            <span>Add Row</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Unit Rows Table -->
+                <div class="border border-slate-200 rounded-2xl overflow-hidden max-h-[340px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 z-10">
+                            <tr>
+                                <th class="py-2.5 px-3 w-28">Unit / Apt #</th>
+                                <th class="py-2.5 px-2">Tenant Name (Leave blank if vacant)</th>
+                                <th class="py-2.5 px-2 w-28">Phone</th>
+                                <th class="py-2.5 px-2 w-24">Rent ($)</th>
+                                <th class="py-2.5 px-2 w-24">Deposit ($)</th>
+                                <th class="py-2.5 px-2 w-28">Month Status</th>
+                                <th class="py-2.5 px-2 text-center w-16">Pet / Ins</th>
+                                <th class="py-2.5 px-2 text-right w-10"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bulk-rows-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                    <span class="text-[11px] text-slate-400">Tip: Leave Tenant Name blank for vacant units—they'll still be added to your unit count.</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeBulkModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition">Cancel</button>
+                        <button type="submit" class="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-md flex items-center gap-1.5">
+                            <i class="fa-solid fa-check"></i>
+                            <span>Create All Units</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAINTENANCE MODAL -->
+    <div id="maint-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <h3 class="text-lg font-bold text-slate-900">Log Maintenance Expense</h3>
+                <button onclick="closeMaintModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="maint-form" onsubmit="handleMaintSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Select Property / Unit</label>
+                    <select id="maint-prop-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white"></select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Issue / Description</label>
+                    <input type="text" id="maint-issue" required placeholder="e.g., Water heater flush & thermostat" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Cost ($)</label>
+                        <input type="number" id="maint-cost" required min="0" step="0.01" placeholder="250.00" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Date</label>
+                        <input type="date" id="maint-date" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Status</label>
+                    <select id="maint-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                        <option value="Completed">Completed</option>
+                        <option value="Pending">Pending</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeMaintModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-md">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <h3 class="text-lg font-bold text-slate-900">Portfolio Settings</h3>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="settings-form" onsubmit="handleSettingsSubmit(event)" class="space-y-4">
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Business / Portfolio Name</label>
+                    <input type="text" id="setting-title" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Subtitle / Tagline</label>
+                    <input type="text" id="setting-subtitle" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Portfolio Owners / Groups (Comma Separated)</label>
+                    <input type="text" id="setting-owners" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    <p class="text-[11px] text-slate-400 mt-1">Example: Personal Portfolio, Cornerstone Asset Management, Andrew</p>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Managed Cities (Comma Separated)</label>
+                    <input type="text" id="setting-cities" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    <p class="text-[11px] text-slate-400 mt-1">Default: Grinnell, Marshalltown, Newton, Tama, Ames, Toledo</p>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase tracking-wider text-slate-500 mb-1 text-[11px]">Property Tags (Comma Separated)</label>
+                    <input type="text" id="setting-tags" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                    <p class="text-[11px] text-slate-400 mt-1">Example: A-Grade, Prime, Needs Rehab, Commercial, Multi-Family</p>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs sm:text-sm transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-900 hover:bg-emerald-800 text-white font-semibold rounded-xl text-xs sm:text-sm transition shadow-md">Save Settings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirm Delete Modal (Avoids native confirm() issues) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+            </div>
+            <p id="confirm-message" class="text-xs sm:text-sm text-slate-600">Are you sure you want to proceed?</p>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition">Cancel</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-xs transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none no-print">
+        <i class="fa-solid fa-circle-check text-orange-400"></i>
+        <span id="toast-msg">Action completed successfully!</span>
+    </div>
+
+    <script>
+        // Default Settings & Portfolio Seed Data
+        const DEFAULT_OWNERS = ['Personal Portfolio', 'Cornerstone Asset Management', 'Andrew'];
+        const DEFAULT_CITIES = ['Grinnell', 'Marshalltown', 'Newton', 'Tama', 'Ames', 'Toledo'];
+        const DEFAULT_TAGS = ['A-Grade', 'Prime', 'Needs Rehab', 'Commercial', 'Multi-Family'];
+
+        let appSettings = JSON.parse(localStorage.getItem('ppm_settings')) || {
+            title: 'Property & Tenant Manager',
+            subtitle: 'Rental Portfolio & Monthly Cash Flow Dashboard',
+            owners: [...DEFAULT_OWNERS],
+            cities: [...DEFAULT_CITIES],
+            tags: [...DEFAULT_TAGS]
+        };
+
+        if (!appSettings.owners || appSettings.owners.length === 0) appSettings.owners = [...DEFAULT_OWNERS];
+        if (!appSettings.cities || appSettings.cities.length === 0) appSettings.cities = [...DEFAULT_CITIES];
+        if (!appSettings.tags || appSettings.tags.length === 0) appSettings.tags = [...DEFAULT_TAGS];
+
+        // Active Owner Filter ('ALL' or specific owner name)
+        let activeOwner = localStorage.getItem('ppm_active_owner') || 'ALL';
+        if (activeOwner !== 'ALL' && !appSettings.owners.includes(activeOwner)) {
+            activeOwner = 'ALL';
+        }
+
+        // Core Property / Unit Definitions
+        let properties = JSON.parse(localStorage.getItem('ppm_properties')) || [
+            {
+                id: '1',
+                owner: 'Personal Portfolio',
+                propertyName: '815 Park St, Apt 2',
+                city: 'Grinnell',
+                state: 'IA',
+                tenantName: 'Marcus Vance',
+                phone: '641-555-0142',
+                email: 'mvance@grinnell.edu',
+                leaseType: 'Fixed Lease',
+                leaseStart: '2026-01-01',
+                leaseExpiration: '2027-01-15',
+                monthlyRent: 1650,
+                securityDeposit: 1650,
+                dueDate: '1st of Month',
+                hasPet: true,
+                hasInsurance: true,
+                tag: 'A-Grade',
+                docLink: '',
+                notes: 'Auto-pay enabled'
+            },
+            {
+                id: '2',
+                owner: 'Cornerstone Asset Management',
+                propertyName: '1204 4th Ave, House',
+                city: 'Grinnell',
+                state: 'IA',
+                tenantName: 'Elena Rostova',
+                phone: '641-555-8821',
+                email: 'elena.rostova@gmail.com',
+                leaseType: 'Month-to-Month',
+                leaseStart: '2025-07-01',
+                leaseExpiration: '2026-12-31',
+                monthlyRent: 2200,
+                securityDeposit: 2200,
+                dueDate: '5th of Month',
+                hasPet: false,
+                hasInsurance: true,
+                tag: 'Prime',
+                docLink: '',
+                notes: 'Pays via ACH transfer'
+            },
+            {
+                id: '3',
+                owner: 'Andrew',
+                propertyName: '302 Main St, Unit 4',
+                city: 'Marshalltown',
+                state: 'IA',
+                tenantName: 'David Kim',
+                phone: '641-555-3910',
+                email: 'dkim@ia-tech.org',
+                leaseType: 'Fixed Lease',
+                leaseStart: '2025-04-16',
+                leaseExpiration: '2027-04-15',
+                monthlyRent: 1400,
+                securityDeposit: 1400,
+                dueDate: '1st of Month',
+                hasPet: true,
+                hasInsurance: false,
+                tag: 'Needs Rehab',
+                docLink: '',
+                notes: 'Needs updated insurance binder'
+            },
+            {
+                id: '4',
+                owner: 'Personal Portfolio',
+                propertyName: '517 E 3rd St S, Unit B',
+                city: 'Newton',
+                state: 'IA',
+                tenantName: 'Jessica Taylor',
+                phone: '641-555-9032',
+                email: 'jtaylor@newtonia.net',
+                leaseType: 'Fixed Lease',
+                leaseStart: '2026-09-01',
+                leaseExpiration: '2027-08-31',
+                monthlyRent: 1150,
+                securityDeposit: 1150,
+                dueDate: '1st of Month',
+                hasPet: false,
+                hasInsurance: true,
+                tag: 'Multi-Family',
+                docLink: '',
+                notes: 'Lead disclosure signed'
+            }
+        ];
+
+        // Ensure legacy records have a valid owner assigned
+        properties.forEach(p => {
+            if (!p.owner) p.owner = appSettings.owners[0] || 'Personal Portfolio';
+        });
+
+        let activeMonth = localStorage.getItem('ppm_active_month') || '2026-12';
+        let activeTab = 'ledger';
+        let confirmCallback = null;
+
+        let monthlyRecords = JSON.parse(localStorage.getItem('ppm_monthly_records')) || {
+            '2026-12': {
+                '1': { status: 'On Time', amountPaid: 1650, paymentDate: '2026-12-01' },
+                '2': { status: 'Pending', amountPaid: 0, paymentDate: '' },
+                '3': { status: 'Late', amountPaid: 0, paymentDate: '' },
+                '4': { status: 'On Time', amountPaid: 1150, paymentDate: '2026-12-01' }
+            }
+        };
+
+        let maintenanceLogs = JSON.parse(localStorage.getItem('ppm_maintenance')) || [
+            {
+                id: 'm_1',
+                propertyId: '3',
+                issue: 'Furnace filter replacement & thermostat check',
+                cost: 145,
+                date: '2026-12-02',
+                status: 'Completed'
+            }
+        ];
+
+        function ensureMonthRecords(monthKey) {
+            if (!monthlyRecords[monthKey]) {
+                monthlyRecords[monthKey] = {};
+            }
+            properties.forEach(p => {
+                if (!monthlyRecords[monthKey][p.id]) {
+                    monthlyRecords[monthKey][p.id] = {
+                        status: 'Pending',
+                        amountPaid: 0,
+                        paymentDate: ''
+                    };
+                }
+            });
+        }
+
+        function getUnitMonthRecord(unitId, monthKey = activeMonth) {
+            ensureMonthRecords(monthKey);
+            return monthlyRecords[monthKey][unitId];
+        }
+
+        // Helper: Return properties scoped to activeOwner
+        function getScopedProperties() {
+            if (activeOwner === 'ALL') return properties;
+            return properties.filter(p => (p.owner || appSettings.owners[0]) === activeOwner);
+        }
+
+        // Helper: Return maintenance logs scoped to activeOwner
+        function getScopedMaintenanceLogs() {
+            if (activeOwner === 'ALL') return maintenanceLogs;
+            const scopedIds = new Set(getScopedProperties().map(p => p.id));
+            return maintenanceLogs.filter(m => scopedIds.has(m.propertyId));
+        }
+
+        window.onload = function() {
+            document.getElementById('current-year').innerText = new Date().getFullYear();
+            ensureMonthRecords(activeMonth);
+            updateMonthHeaderUI();
+            applySettingsToUI();
+            populateOwnerDropdowns();
+            populateCityDropdowns();
+            populateTagDropdowns();
+            renderAll();
+        };
+
+        function saveData() {
+            localStorage.setItem('ppm_properties', JSON.stringify(properties));
+            localStorage.setItem('ppm_monthly_records', JSON.stringify(monthlyRecords));
+            localStorage.setItem('ppm_maintenance', JSON.stringify(maintenanceLogs));
+            localStorage.setItem('ppm_settings', JSON.stringify(appSettings));
+            localStorage.setItem('ppm_active_month', activeMonth);
+            localStorage.setItem('ppm_active_owner', activeOwner);
+        }
+
+        function onOwnerSwitch(ownerVal) {
+            activeOwner = ownerVal || 'ALL';
+            saveData();
+            applySettingsToUI();
+            renderAll();
+            showToast(activeOwner === 'ALL' ? 'Viewing All Portfolios' : `Switched to ${activeOwner}`);
+        }
+
+        // Month Navigation Helpers
+        function formatMonthDisplay(ym) {
+            if (!ym || !ym.includes('-')) return ym;
+            const [year, month] = ym.split('-').map(Number);
+            const date = new Date(year, month - 1, 1);
+            return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        }
+
+        function formatShortMonth(ym) {
+            const [year, month] = ym.split('-').map(Number);
+            const date = new Date(year, month - 1, 1);
+            return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+        }
+
+        function updateMonthHeaderUI() {
+            const label = formatMonthDisplay(activeMonth);
+            document.getElementById('active-month-label').innerText = label;
+            document.getElementById('month-selector').value = activeMonth;
+            document.getElementById('kpi-month-tag-1').innerText = label;
+        }
+
+        function changeMonth(delta) {
+            const [year, month] = activeMonth.split('-').map(Number);
+            const d = new Date(year, month - 1 + delta, 1);
+            const newYear = d.getFullYear();
+            const newMonth = String(d.getMonth() + 1).padStart(2, '0');
+            activeMonth = `${newYear}-${newMonth}`;
+            ensureMonthRecords(activeMonth);
+            saveData();
+            updateMonthHeaderUI();
+            renderAll();
+        }
+
+        function onMonthPickerChange(val) {
+            if (!val) return;
+            activeMonth = val;
+            ensureMonthRecords(activeMonth);
+            saveData();
+            updateMonthHeaderUI();
+            renderAll();
+        }
+
+        function resetMonthToPending() {
+            const scoped = getScopedProperties();
+            const scopeLabel = activeOwner === 'ALL' ? 'all units' : `all ${activeOwner} units`;
+            openConfirmModal(
+                'Reset Month Statuses?',
+                `Set ${scopeLabel} in ${formatMonthDisplay(activeMonth)} to "Pending" with $0 collected?`,
+                () => {
+                    ensureMonthRecords(activeMonth);
+                    scoped.forEach(p => {
+                        monthlyRecords[activeMonth][p.id] = {
+                            status: 'Pending',
+                            amountPaid: 0,
+                            paymentDate: ''
+                        };
+                    });
+                    saveData();
+                    renderAll();
+                    showToast(`Reset ${scopeLabel} to Pending for ${formatMonthDisplay(activeMonth)}`);
+                }
+            );
+        }
+
+        function applySettingsToUI() {
+            document.getElementById('app-brand-title').innerText = appSettings.title;
+            const subEl = document.getElementById('app-brand-subtitle');
+            subEl.innerText = activeOwner === 'ALL'
+                ? appSettings.subtitle
+                : `${appSettings.subtitle} • Portfolio: ${activeOwner}`;
+
+            const maintSubEl = document.getElementById('maint-scope-subtitle');
+            if (maintSubEl) {
+                maintSubEl.innerText = activeOwner === 'ALL'
+                    ? 'Track maintenance costs across all portfolio units.'
+                    : `Showing maintenance costs for ${activeOwner}.`;
+            }
+        }
+
+        function populateOwnerDropdowns() {
+            const ownerSwitcher = document.getElementById('owner-switcher');
+            const propOwner = document.getElementById('prop-owner');
+
+            const currentPropOwner = propOwner ? propOwner.value : '';
+
+            ownerSwitcher.innerHTML = '<option value="ALL">All Portfolios</option>';
+            if (propOwner) propOwner.innerHTML = '';
+
+            appSettings.owners.forEach(owner => {
+                ownerSwitcher.innerHTML += `<option value="${escapeHtml(owner)}">${escapeHtml(owner)}</option>`;
+                if (propOwner) {
+                    propOwner.innerHTML += `<option value="${escapeHtml(owner)}">${escapeHtml(owner)}</option>`;
+                }
+            });
+
+            if (activeOwner !== 'ALL' && !appSettings.owners.includes(activeOwner)) {
+                activeOwner = 'ALL';
+            }
+            ownerSwitcher.value = activeOwner;
+
+            if (propOwner && propOwner.querySelector(`option[value="${currentPropOwner}"]`)) {
+                propOwner.value = currentPropOwner;
+            }
+        }
+
+        function populateCityDropdowns() {
+            const cityFilter = document.getElementById('city-filter');
+            const propCity = document.getElementById('prop-city');
+
+            const currentFilterVal = cityFilter.value;
+            const currentPropVal = propCity.value;
+
+            cityFilter.innerHTML = '<option value="ALL">All Cities</option>';
+            propCity.innerHTML = '';
+
+            appSettings.cities.forEach(city => {
+                cityFilter.innerHTML += `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`;
+                propCity.innerHTML += `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`;
+            });
+
+            if (cityFilter.querySelector(`option[value="${currentFilterVal}"]`)) cityFilter.value = currentFilterVal;
+            if (propCity.querySelector(`option[value="${currentPropVal}"]`)) propCity.value = currentPropVal;
+        }
+
+        function populateTagDropdowns() {
+            const tagFilter = document.getElementById('tag-filter');
+            const propTag = document.getElementById('prop-tag');
+
+            const currentFilterVal = tagFilter.value;
+            const currentPropVal = propTag.value;
+
+            tagFilter.innerHTML = '<option value="ALL">All Tags</option>';
+            propTag.innerHTML = '';
+
+            appSettings.tags.forEach(tag => {
+                tagFilter.innerHTML += `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`;
+                propTag.innerHTML += `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`;
+            });
+
+            if (tagFilter.querySelector(`option[value="${currentFilterVal}"]`)) tagFilter.value = currentFilterVal;
+            if (propTag.querySelector(`option[value="${currentPropVal}"]`)) propTag.value = currentPropVal;
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            const ledgerTab = document.getElementById('tab-ledger');
+            const maintTab = document.getElementById('tab-maintenance');
+            const reportTab = document.getElementById('tab-report');
+
+            const btnLedger = document.getElementById('tab-btn-ledger');
+            const btnMaint = document.getElementById('tab-btn-maintenance');
+            const btnReport = document.getElementById('tab-btn-report');
+
+            const inactiveClass = "pb-3 font-semibold text-xs sm:text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition flex items-center gap-2";
+
+            ledgerTab.classList.add('hidden');
+            maintTab.classList.add('hidden');
+            reportTab.classList.add('hidden');
+
+            btnLedger.className = inactiveClass;
+            btnMaint.className = inactiveClass;
+            btnReport.className = inactiveClass;
+
+            if (tab === 'ledger') {
+                ledgerTab.classList.remove('hidden');
+                btnLedger.className = "pb-3 font-semibold text-xs sm:text-sm border-b-2 border-emerald-800 text-emerald-900 transition flex items-center gap-2";
+                renderTable();
+            } else if (tab === 'maintenance') {
+                maintTab.classList.remove('hidden');
+                btnMaint.className = "pb-3 font-semibold text-xs sm:text-sm border-b-2 border-emerald-800 text-emerald-900 transition flex items-center gap-2";
+                renderMaintenanceTable();
+            } else if (tab === 'report') {
+                reportTab.classList.remove('hidden');
+                btnReport.className = "pb-3 font-semibold text-xs sm:text-sm border-b-2 border-orange-600 text-orange-600 transition flex items-center gap-2";
+                renderMonthlyReport();
+            }
+        }
+
+        function renderAll() {
+            ensureMonthRecords(activeMonth);
+            renderKPIs();
+            renderTable();
+            renderMaintenanceTable();
+            if (activeTab === 'report') {
+                renderMonthlyReport();
+            }
+            populateMaintPropertyDropdown();
+        }
+
+        function getLeaseExpirationStatus(expDateStr) {
+            if (!expDateStr) return 'NONE';
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const expDate = new Date(expDateStr + 'T00:00:00');
+            const diffDays = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+            if (diffDays < 0) return 'EXPIRED';
+            if (diffDays <= 30) return 'EXPIRING_30';
+            if (diffDays <= 60) return 'EXPIRING_60';
+            return 'ACTIVE';
+        }
+
+        function renderKPIs() {
+            const scopedProps = getScopedProperties();
+            const scopedMaint = getScopedMaintenanceLogs();
+
+            const totalUnits = scopedProps.length;
+            const totalRentRoll = scopedProps.reduce((acc, p) => acc + (parseFloat(p.monthlyRent) || 0), 0);
+
+            let collectedRent = 0;
+            let outstandingRent = 0;
+            let unpaidUnitsCount = 0;
+
+            scopedProps.forEach(p => {
+                const mRec = getUnitMonthRecord(p.id, activeMonth);
+                const rent = parseFloat(p.monthlyRent) || 0;
+                const paid = parseFloat(mRec.amountPaid) || 0;
+
+                if (mRec.status === 'On Time') {
+                    collectedRent += paid > 0 ? paid : rent;
+                } else {
+                    collectedRent += paid;
+                    outstandingRent += Math.max(0, rent - paid);
+                    unpaidUnitsCount++;
+                }
+            });
+
+            const collectionRate = totalRentRoll > 0 ? Math.round((collectedRent / totalRentRoll) * 100) : 0;
+            const occupiedCount = scopedProps.filter(p => p.tenantName && p.tenantName.trim() !== '').length;
+            const occupancyRate = totalUnits > 0 ? Math.round((occupiedCount / totalUnits) * 100) : 0;
+
+            const totalPets = scopedProps.filter(p => p.hasPet).length;
+            const totalInsured = scopedProps.filter(p => p.hasInsurance).length;
+
+            const expiringLeases = scopedProps.filter(p => {
+                const st = getLeaseExpirationStatus(p.leaseExpiration);
+                return st === 'EXPIRING_30' || st === 'EXPIRING_60' || st === 'EXPIRED';
+            }).length;
+
+            const monthMaintCost = scopedMaint
+                .filter(m => m.date && m.date.startsWith(activeMonth))
+                .reduce((acc, m) => acc + (parseFloat(m.cost) || 0), 0);
+
+            const netCashFlow = collectedRent - monthMaintCost;
+
+            document.getElementById('kpi-total-units').innerText = totalUnits;
+            document.getElementById('kpi-occupancy').innerText = `${occupancyRate}% Occupied (${occupiedCount}/${totalUnits})`;
+            document.getElementById('kpi-total-rent').innerText = formatCurrency(totalRentRoll);
+            document.getElementById('kpi-collected-rent').innerText = formatCurrency(collectedRent);
+            document.getElementById('kpi-collection-rate').innerText = `${collectionRate}% Collected`;
+            document.getElementById('kpi-outstanding-rent').innerText = formatCurrency(outstandingRent);
+            document.getElementById('kpi-outstanding-count').innerText = `${unpaidUnitsCount} unit${unpaidUnitsCount === 1 ? '' : 's'} unpaid`;
+            document.getElementById('kpi-total-pets').innerText = totalPets;
+            document.getElementById('kpi-total-insured').innerText = `${totalInsured} / ${totalUnits}`;
+            document.getElementById('kpi-expiring-leases').innerText = expiringLeases;
+            document.getElementById('kpi-total-maint').innerText = formatCurrency(monthMaintCost);
+            document.getElementById('kpi-net-cashflow').innerText = `Net: ${formatCurrency(netCashFlow)}`;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('ledger-table-body');
+            const emptyState = document.getElementById('empty-state');
+            const searchQuery = document.getElementById('search-input').value.toLowerCase();
+            const cityFilter = document.getElementById('city-filter').value;
+            const tagFilter = document.getElementById('tag-filter').value;
+            const leaseTypeFilter = document.getElementById('lease-type-filter').value;
+            const statusFilter = document.getElementById('status-filter').value;
+
+            tbody.innerHTML = '';
+
+            const scopedProps = getScopedProperties();
+
+            const filtered = scopedProps.filter(item => {
+                const mRec = getUnitMonthRecord(item.id, activeMonth);
+                const matchesSearch =
+                    item.propertyName.toLowerCase().includes(searchQuery) ||
+                    item.tenantName.toLowerCase().includes(searchQuery) ||
+                    (item.owner && item.owner.toLowerCase().includes(searchQuery)) ||
+                    (item.city && item.city.toLowerCase().includes(searchQuery)) ||
+                    (item.notes && item.notes.toLowerCase().includes(searchQuery));
+
+                const matchesCity = cityFilter === 'ALL' || item.city === cityFilter;
+                const matchesTag = tagFilter === 'ALL' || item.tag === tagFilter;
+                const matchesLeaseType = leaseTypeFilter === 'ALL' || item.leaseType === leaseTypeFilter;
+
+                let matchesStatus = true;
+                if (statusFilter === 'On Time' || statusFilter === 'Pending' || statusFilter === 'Late') {
+                    matchesStatus = mRec.status === statusFilter;
+                } else if (statusFilter === 'WITH_PETS') {
+                    matchesStatus = !!item.hasPet;
+                } else if (statusFilter === 'INSURED') {
+                    matchesStatus = !!item.hasInsurance;
+                } else if (statusFilter === 'UNINSURED') {
+                    matchesStatus = !item.hasInsurance;
+                } else if (statusFilter === 'EXPIRING') {
+                    const st = getLeaseExpirationStatus(item.leaseExpiration);
+                    matchesStatus = st === 'EXPIRING_30' || st === 'EXPIRING_60' || st === 'EXPIRED';
+                }
+
+                return matchesSearch && matchesCity && matchesTag && matchesLeaseType && matchesStatus;
+            });
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(item => {
+                const mRec = getUnitMonthRecord(item.id, activeMonth);
+                const expState = getLeaseExpirationStatus(item.leaseExpiration);
+
+                const tr = document.createElement('tr');
+                let rowBg = "hover:bg-slate-50/90 transition border-b border-slate-100 last:border-none";
+                if (expState === 'EXPIRING_30' || expState === 'EXPIRED') {
+                    rowBg = "bg-amber-50/40 hover:bg-amber-50/70 transition border-b border-slate-100 last:border-none";
+                }
+                const ownerName = item.owner || appSettings.owners[0] || 'Personal Portfolio';
+                const ownerBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-900/10 text-emerald-950 border border-emerald-800/20 truncate max-w-[165px]" title="${escapeHtml(ownerName)}"><i class="fa-solid fa-briefcase text-[9px] mr-1 text-emerald-700"></i>${escapeHtml(ownerName)}</span>`;
+                const cityBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200/70">${escapeHtml(item.city || 'Grinnell')}, ${escapeHtml(item.state || 'IA')}</span>`;
+                const tagBadge = item.tag ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(item.tag)}</span>` : '';
+
+                let expBadge = '';
+                if (expState === 'EXPIRED') {
+                    expBadge = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 ml-1">Expired</span>`;
+                } else if (expState === 'EXPIRING_30') {
+                    expBadge = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 ml-1">&le;30d</span>`;
+                } else if (expState === 'EXPIRING_60') {
+                    expBadge = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 ml-1">&le;60d</span>`;
+                }
+
+                let selectBorder = 'border-slate-200 bg-slate-50 text-slate-800';
+                if (mRec.status === 'On Time') selectBorder = 'border-emerald-300 bg-emerald-50 text-emerald-900';
+                else if (mRec.status === 'Pending') selectBorder = 'border-amber-300 bg-amber-50 text-amber-900';
+                else if (mRec.status === 'Late') selectBorder = 'border-rose-300 bg-rose-50 text-rose-900';
+
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-building text-emerald-800 text-xs"></i>
+                            <span>${escapeHtml(item.propertyName)}</span>
+                            ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="text-orange-600 hover:text-orange-700 ml-1" title="Open Lease/Docs"><i class="fa-solid fa-file-lines text-xs"></i></a>` : ''}
+                        </div>
+                        ${item.notes ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="${escapeHtml(item.notes)}">${escapeHtml(item.notes)}</div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-3">
+                        <div class="flex flex-col items-start gap-1">
+                            ${ownerBadge}
+                            ${cityBadge}
+                            ${tagBadge}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                        <div class="font-semibold text-slate-900">${escapeHtml(item.tenantName)}</div>
+                        <div class="text-[11px] text-slate-500 flex flex-col gap-0.5 mt-0.5">
+                            ${item.phone ? `<a href="tel:${escapeHtml(item.phone)}" class="hover:text-emerald-800"><i class="fa-solid fa-phone text-[10px] mr-1"></i>${escapeHtml(item.phone)}</a>` : ''}
+                            ${item.email ? `<a href="mailto:${escapeHtml(item.email)}" class="hover:text-emerald-800"><i class="fa-solid fa-envelope text-[10px] mr-1"></i>${escapeHtml(item.email)}</a>` : ''}
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHtml(item.leaseType || 'Fixed Lease')}</span>
+                        <div class="text-[11px] text-slate-500 mt-1">Start: ${escapeHtml(item.leaseStart || 'N/A')}</div>
+                        <div class="text-[11px] text-slate-500">End: ${escapeHtml(item.leaseExpiration || 'N/A')}${expBadge}</div>
+                        <div class="text-[11px] text-slate-400">Dep: ${formatCurrency(item.securityDeposit)}</div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                        <div class="font-bold text-slate-900">${formatCurrency(item.monthlyRent)}</div>
+                        <div class="text-[11px] font-semibold ${mRec.amountPaid >= item.monthlyRent ? 'text-emerald-700' : 'text-orange-600'}">
+                            Paid: ${formatCurrency(mRec.amountPaid)}
+                        </div>
+                        <div class="text-[10px] text-slate-400">Due: ${escapeHtml(item.dueDate || '1st')}</div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                        <select onchange="updateMonthStatus('${item.id}', this.value)" class="border rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-700 cursor-pointer ${selectBorder}">
+                            <option value="On Time" ${mRec.status === 'On Time' ? 'selected' : ''}>🟢 On Time</option>
+                            <option value="Pending" ${mRec.status === 'Pending' ? 'selected' : ''}>🟡 Pending</option>
+                            <option value="Late" ${mRec.status === 'Late' ? 'selected' : ''}>🔴 Late</option>
+                        </select>
+                        ${mRec.paymentDate ? `<div class="text-[10px] text-slate-400 mt-1">Rcvd: ${escapeHtml(mRec.paymentDate)}</div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-3 text-center">
+                        <div class="flex items-center justify-center gap-3">
+                            <label class="cursor-pointer flex flex-col items-center gap-0.5" title="Toggle Has Pet">
+                                <input type="checkbox" ${item.hasPet ? 'checked' : ''} onchange="toggleFlag('${item.id}', 'hasPet', this.checked)" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                                <span class="text-[10px] text-slate-400">Pet</span>
+                            </label>
+                            <label class="cursor-pointer flex flex-col items-center gap-0.5" title="Toggle Renter's Insurance">
+                                <input type="checkbox" ${item.hasInsurance ? 'checked' : ''} onchange="toggleFlag('${item.id}', 'hasInsurance', this.checked)" class="w-4 h-4 accent-sky-600 rounded cursor-pointer">
+                                <span class="text-[10px] text-slate-400">Ins.</span>
+                            </label>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <button onclick="openModal('${item.id}')" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 transition flex items-center justify-center text-xs" title="Edit Unit & Payment">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="deleteProperty('${item.id}')" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition flex items-center justify-center text-xs" title="Delete Unit">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateMonthStatus(id, newStatus) {
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+            const mRec = getUnitMonthRecord(id, activeMonth);
+            mRec.status = newStatus;
+            if (newStatus === 'On Time') {
+                mRec.amountPaid = parseFloat(prop.monthlyRent) || 0;
+                if (!mRec.paymentDate) {
+                    mRec.paymentDate = `${activeMonth}-01`;
+                }
+            } else if (newStatus === 'Pending' || newStatus === 'Late') {
+                mRec.amountPaid = 0;
+                mRec.paymentDate = '';
+            }
+            saveData();
+            renderKPIs();
+            renderTable();
+            if (activeTab === 'report') renderMonthlyReport();
+            showToast(`${prop.propertyName}: ${newStatus} (${formatMonthDisplay(activeMonth)})`);
+        }
+
+        function toggleFlag(id, field, value) {
+            const prop = properties.find(p => p.id === id);
+            if (!prop) return;
+            prop[field] = value;
+            saveData();
+            renderKPIs();
+            if (activeTab === 'report') renderMonthlyReport();
+            showToast(`Updated ${field === 'hasPet' ? 'Pet status' : "Renter's Insurance"} for ${prop.propertyName}`);
+        }
+
+        // Monthly Report Rendering Engine
+        function renderMonthlyReport() {
+            const scopedProps = getScopedProperties();
+            const scopedMaint = getScopedMaintenanceLogs();
+            const periodTitle = formatMonthDisplay(activeMonth);
+            const scopeTitle = activeOwner === 'ALL' ? 'All Portfolios' : activeOwner;
+
+            document.getElementById('report-owner-badge').innerText = scopeTitle;
+            document.getElementById('report-period-badge').innerText = periodTitle;
+            document.getElementById('report-main-heading').innerText = activeOwner === 'ALL'
+                ? `${appSettings.title} — ${periodTitle} Master Report`
+                : `${activeOwner} — ${periodTitle} Owner Statement`;
+            document.getElementById('report-generated-date').innerText = `Prepared by ${appSettings.title} on ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} • Reporting Period: ${activeMonth}`;
+
+            let grossRent = 0;
+            let collectedRent = 0;
+            let pendingRent = 0;
+            let lateRent = 0;
+            let totalDeposits = 0;
+
+            const unpaidItems = [];
+            const expiringItems = [];
+            const uninsuredItems = [];
+
+            // Owner aggregation map (used when viewing All Portfolios)
+            const ownerStats = {};
+            appSettings.owners.forEach(o => {
+                ownerStats[o] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+            });
+
+            // City aggregation map
+            const cityStats = {};
+            appSettings.cities.forEach(c => {
+                cityStats[c] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+            });
+
+            scopedProps.forEach(p => {
+                const mRec = getUnitMonthRecord(p.id, activeMonth);
+                const rent = parseFloat(p.monthlyRent) || 0;
+                const deposit = parseFloat(p.securityDeposit) || 0;
+                const paid = parseFloat(mRec.amountPaid) || 0;
+                const city = p.city || 'Other';
+                const owner = p.owner || appSettings.owners[0] || 'Personal Portfolio';
+
+                if (!ownerStats[owner]) {
+                    ownerStats[owner] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+                }
+                if (!cityStats[city]) {
+                    cityStats[city] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+                }
+
+                grossRent += rent;
+                totalDeposits += deposit;
+                ownerStats[owner].units += 1;
+                ownerStats[owner].scheduled += rent;
+                cityStats[city].units += 1;
+                cityStats[city].scheduled += rent;
+
+                if (mRec.status === 'On Time') {
+                    const actual = paid > 0 ? paid : rent;
+                    collectedRent += actual;
+                    ownerStats[owner].collected += actual;
+                    cityStats[city].collected += actual;
+                } else if (mRec.status === 'Pending') {
+                    collectedRent += paid;
+                    const rem = Math.max(0, rent - paid);
+                    pendingRent += rem;
+                    ownerStats[owner].collected += paid;
+                    ownerStats[owner].pendingLate += rem;
+                    cityStats[city].collected += paid;
+                    cityStats[city].pendingLate += rem;
+                    unpaidItems.push({ prop: p, status: 'Pending', owed: rem });
+                } else {
+                    collectedRent += paid;
+                    const rem = Math.max(0, rent - paid);
+                    lateRent += rem;
+                    ownerStats[owner].collected += paid;
+                    ownerStats[owner].pendingLate += rem;
+                    cityStats[city].collected += paid;
+                    cityStats[city].pendingLate += rem;
+                    unpaidItems.push({ prop: p, status: 'Late', owed: rem });
+                }
+
+                const expSt = getLeaseExpirationStatus(p.leaseExpiration);
+                if (expSt === 'EXPIRING_30' || expSt === 'EXPIRING_60' || expSt === 'EXPIRED') {
+                    expiringItems.push({ prop: p, expSt });
+                }
+
+                if (!p.hasInsurance) {
+                    uninsuredItems.push(p);
+                }
+            });
+
+            // Month maintenance logs (scoped)
+            const monthMaintLogs = scopedMaint.filter(m => m.date && m.date.startsWith(activeMonth));
+            let monthMaintTotal = 0;
+            const unitMaintMap = {};
+
+            monthMaintLogs.forEach(m => {
+                const cost = parseFloat(m.cost) || 0;
+                monthMaintTotal += cost;
+                unitMaintMap[m.propertyId] = (unitMaintMap[m.propertyId] || 0) + cost;
+
+                const prop = properties.find(p => p.id === m.propertyId);
+                const city = prop ? (prop.city || 'Other') : 'Other';
+                const owner = prop ? (prop.owner || appSettings.owners[0] || 'Personal Portfolio') : 'Other';
+
+                if (!ownerStats[owner]) {
+                    ownerStats[owner] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+                }
+                if (!cityStats[city]) {
+                    cityStats[city] = { units: 0, scheduled: 0, collected: 0, pendingLate: 0, expenses: 0 };
+                }
+                ownerStats[owner].expenses += cost;
+                cityStats[city].expenses += cost;
+            });
+
+            const netCash = collectedRent - monthMaintTotal;
+            const colRate = grossRent > 0 ? Math.round((collectedRent / grossRent) * 100) : 0;
+
+            document.getElementById('rep-gross-rent').innerText = formatCurrency(grossRent);
+            document.getElementById('rep-collected-rent').innerText = formatCurrency(collectedRent);
+            document.getElementById('rep-pending-rent').innerText = formatCurrency(pendingRent);
+            document.getElementById('rep-late-rent').innerText = formatCurrency(lateRent);
+            document.getElementById('rep-maint-spend').innerText = formatCurrency(monthMaintTotal);
+            document.getElementById('rep-net-cash').innerText = formatCurrency(netCash);
+            document.getElementById('rep-collection-rate').innerText = `${colRate}% Collection Rate`;
+            document.getElementById('rep-total-deposits-badge').innerText = `Total Deposits Held: ${formatCurrency(totalDeposits)}`;
+
+            // Owner Breakdown Table (shown only in All Portfolios mode)
+            const ownerBreakdownCard = document.getElementById('rep-owner-breakdown-card');
+            if (activeOwner === 'ALL') {
+                ownerBreakdownCard.classList.remove('hidden');
+                const ownerTbody = document.getElementById('rep-owner-tbody');
+                ownerTbody.innerHTML = '';
+
+                Object.keys(ownerStats).forEach(owner => {
+                    const s = ownerStats[owner];
+                    if (s.units === 0 && s.expenses === 0) return;
+                    const oNet = s.collected - s.expenses;
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50';
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-3.5 font-bold text-slate-900">
+                            <button onclick="onOwnerSwitch('${escapeHtml(owner).replace(/'/g, "\\'")}')" class="text-left hover:text-emerald-800 hover:underline flex items-center gap-1.5">
+                                <i class="fa-solid fa-briefcase text-emerald-700 text-[11px]"></i>
+                                <span>${escapeHtml(owner)}</span>
+                            </button>
+                        </td>
+                        <td class="py-2.5 px-2.5 text-center font-medium text-slate-600">${s.units}</td>
+                        <td class="py-2.5 px-2.5 text-right text-slate-700">${formatCurrency(s.scheduled)}</td>
+                        <td class="py-2.5 px-2.5 text-right font-semibold text-emerald-700">${formatCurrency(s.collected)}</td>
+                        <td class="py-2.5 px-2.5 text-right font-semibold ${s.pendingLate > 0 ? 'text-orange-600' : 'text-slate-400'}">${formatCurrency(s.pendingLate)}</td>
+                        <td class="py-2.5 px-2.5 text-right text-rose-600">${formatCurrency(s.expenses)}</td>
+                        <td class="py-2.5 px-3.5 text-right font-bold text-slate-900">${formatCurrency(oNet)}</td>
+                    `;
+                    ownerTbody.appendChild(tr);
+                });
+            } else {
+                ownerBreakdownCard.classList.add('hidden');
+            }
+
+            // Render City Breakdown Table
+            const cityTbody = document.getElementById('rep-city-tbody');
+            cityTbody.innerHTML = '';
+            Object.keys(cityStats).forEach(city => {
+                const s = cityStats[city];
+                if (s.units === 0 && s.expenses === 0) return;
+                const cityNet = s.collected - s.expenses;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3.5 font-bold text-slate-900">${escapeHtml(city)}</td>
+                    <td class="py-2.5 px-2.5 text-center font-medium text-slate-600">${s.units}</td>
+                    <td class="py-2.5 px-2.5 text-right text-slate-700">${formatCurrency(s.scheduled)}</td>
+                    <td class="py-2.5 px-2.5 text-right font-semibold text-emerald-700">${formatCurrency(s.collected)}</td>
+                    <td class="py-2.5 px-2.5 text-right font-semibold ${s.pendingLate > 0 ? 'text-orange-600' : 'text-slate-400'}">${formatCurrency(s.pendingLate)}</td>
+                    <td class="py-2.5 px-2.5 text-right text-rose-600">${formatCurrency(s.expenses)}</td>
+                    <td class="py-2.5 px-3.5 text-right font-bold text-slate-900">${formatCurrency(cityNet)}</td>
+                `;
+                cityTbody.appendChild(tr);
+            });
+
+            // Totals Row for City Breakdown
+            const totalTr = document.createElement('tr');
+            totalTr.className = 'bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300';
+            totalTr.innerHTML = `
+                <td class="py-2.5 px-3.5">${activeOwner === 'ALL' ? 'Portfolio Total' : escapeHtml(activeOwner) + ' Total'}</td>
+                <td class="py-2.5 px-2.5 text-center">${scopedProps.length}</td>
+                <td class="py-2.5 px-2.5 text-right">${formatCurrency(grossRent)}</td>
+                <td class="py-2.5 px-2.5 text-right text-emerald-800">${formatCurrency(collectedRent)}</td>
+                <td class="py-2.5 px-2.5 text-right text-orange-700">${formatCurrency(pendingRent + lateRent)}</td>
+                <td class="py-2.5 px-2.5 text-right text-rose-700">${formatCurrency(monthMaintTotal)}</td>
+                <td class="py-2.5 px-3.5 text-right">${formatCurrency(netCash)}</td>
+            `;
+            cityTbody.appendChild(totalTr);
+
+            // Render 6-Month Historical Trend Bars
+            renderSixMonthTrend();
+
+            // Render Delinquency & Action Items
+            document.getElementById('rep-unpaid-badge').innerText = unpaidItems.length;
+            const unpaidList = document.getElementById('rep-unpaid-list');
+            unpaidList.innerHTML = unpaidItems.length === 0
+                ? '<p class="text-slate-400 italic">All rent collected on time for this month!</p>'
+                : unpaidItems.map(u => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-slate-900 block">${escapeHtml(u.prop.propertyName)}</span>
+                            <span class="text-slate-600">${escapeHtml(u.prop.tenantName)} • ${escapeHtml(u.prop.phone || 'No phone')}</span>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="font-bold ${u.status === 'Late' ? 'text-rose-600' : 'text-amber-600'} block">${formatCurrency(u.owed)}</span>
+                            <span class="text-[10px] font-bold uppercase ${u.status === 'Late' ? 'text-rose-600' : 'text-amber-600'}">${u.status}</span>
+                        </div>
+                    </div>
+                `).join('');
+
+            document.getElementById('rep-expiring-badge').innerText = expiringItems.length;
+            const expiringList = document.getElementById('rep-expiring-list');
+            expiringList.innerHTML = expiringItems.length === 0
+                ? '<p class="text-slate-400 italic">No leases expiring within 60 days.</p>'
+                : expiringItems.map(e => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-slate-900 block">${escapeHtml(e.prop.propertyName)}</span>
+                            <span class="text-slate-600">${escapeHtml(e.prop.tenantName)}</span>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="font-semibold text-amber-700 block">${escapeHtml(e.prop.leaseExpiration)}</span>
+                            <span class="text-[10px] font-bold uppercase text-amber-700">${e.expSt === 'EXPIRED' ? 'Expired' : 'Expiring Soon'}</span>
+                        </div>
+                    </div>
+                `).join('');
+
+            document.getElementById('rep-uninsured-badge').innerText = uninsuredItems.length;
+            const uninsuredList = document.getElementById('rep-uninsured-list');
+            uninsuredList.innerHTML = uninsuredItems.length === 0
+                ? '<p class="text-slate-400 italic">100% of units have verified insurance.</p>'
+                : uninsuredItems.map(u => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-slate-900 block">${escapeHtml(u.propertyName)}</span>
+                            <span class="text-slate-600">${escapeHtml(u.tenantName)} (${escapeHtml(u.city)})</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">No Policy</span>
+                    </div>
+                `).join('');
+
+            // Render Unit-by-Unit Monthly Rent Roll Statement
+            const rentRollTbody = document.getElementById('rep-rentroll-tbody');
+            rentRollTbody.innerHTML = '';
+            scopedProps.forEach(p => {
+                const mRec = getUnitMonthRecord(p.id, activeMonth);
+                const rent = parseFloat(p.monthlyRent) || 0;
+                const paid = mRec.status === 'On Time' ? (parseFloat(mRec.amountPaid) || rent) : (parseFloat(mRec.amountPaid) || 0);
+                const uMaint = unitMaintMap[p.id] || 0;
+                const ownerLabel = p.owner || appSettings.owners[0] || 'Personal Portfolio';
+
+                let stPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">On Time</span>`;
+                if (mRec.status === 'Pending') stPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Pending</span>`;
+                else if (mRec.status === 'Late') stPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Late</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3.5 font-semibold text-slate-900">${escapeHtml(p.propertyName)}</td>
+                    <td class="py-2.5 px-2.5 text-slate-600">${escapeHtml(ownerLabel)}</td>
+                    <td class="py-2.5 px-2.5 text-slate-600">${escapeHtml(p.city)}</td>
+                    <td class="py-2.5 px-2.5 text-slate-500">${escapeHtml(p.tag || '-')}</td>
+                    <td class="py-2.5 px-2.5 font-medium text-slate-800">${escapeHtml(p.tenantName)}</td>
+                    <td class="py-2.5 px-2.5 text-slate-500">${escapeHtml(p.leaseType)}</td>
+                    <td class="py-2.5 px-2.5 text-right text-slate-600">${formatCurrency(p.securityDeposit)}</td>
+                    <td class="py-2.5 px-2.5 text-right font-semibold text-slate-900">${formatCurrency(rent)}</td>
+                    <td class="py-2.5 px-2.5 text-center">${stPill}</td>
+                    <td class="py-2.5 px-2.5 text-right font-bold ${paid >= rent ? 'text-emerald-700' : 'text-orange-600'}">${formatCurrency(paid)}</td>
+                    <td class="py-2.5 px-3.5 text-right text-rose-600">${uMaint > 0 ? formatCurrency(uMaint) : '$0'}</td>
+                `;
+                rentRollTbody.appendChild(tr);
+            });
+        }
+
+        function renderSixMonthTrend() {
+            const container = document.getElementById('rep-trend-bars');
+            container.innerHTML = '';
+
+            const scopedProps = getScopedProperties();
+            const scopedMaint = getScopedMaintenanceLogs();
+
+            const [baseYear, baseMonth] = activeMonth.split('-').map(Number);
+            const months = [];
+            for (let i = 5; i >= 0; i--) {
+                const d = new Date(baseYear, baseMonth - 1 - i, 1);
+                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                months.push(ym);
+            }
+
+            const scheduledTotal = scopedProps.reduce((acc, p) => acc + (parseFloat(p.monthlyRent) || 0), 0);
+            let maxVal = Math.max(scheduledTotal, 1000);
+
+            const series = months.map(ym => {
+                let col = 0;
+                if (monthlyRecords[ym]) {
+                    scopedProps.forEach(p => {
+                        const r = monthlyRecords[ym][p.id];
+                        if (r) {
+                            const rent = parseFloat(p.monthlyRent) || 0;
+                            col += r.status === 'On Time' ? (parseFloat(r.amountPaid) || rent) : (parseFloat(r.amountPaid) || 0);
+                        }
+                    });
+                }
+                const exp = scopedMaint
+                    .filter(m => m.date && m.date.startsWith(ym))
+                    .reduce((acc, m) => acc + (parseFloat(m.cost) || 0), 0);
+
+                if (col > maxVal) maxVal = col;
+                if (exp > maxVal) maxVal = exp;
+                return { ym, col, exp, net: col - exp };
+            });
+
+            series.forEach(item => {
+                const colPct = Math.min(100, Math.round((item.col / maxVal) * 100));
+                const expPct = Math.min(100, Math.round((item.exp / maxVal) * 100));
+                const isCurrent = item.ym === activeMonth;
+
+                const row = document.createElement('div');
+                row.className = `p-2 rounded-xl ${isCurrent ? 'bg-emerald-50/80 border border-emerald-200' : 'bg-slate-50/70'}`;
+                row.innerHTML = `
+                    <div class="flex items-center justify-between text-[11px] mb-1">
+                        <span class="font-bold ${isCurrent ? 'text-emerald-900' : 'text-slate-700'}">${formatShortMonth(item.ym)} ${isCurrent ? '(Selected)' : ''}</span>
+                        <span class="font-semibold text-slate-600">Col: <strong class="text-emerald-700">${formatCurrency(item.col)}</strong> | Exp: <strong class="text-orange-600">${formatCurrency(item.exp)}</strong></span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden flex gap-0.5">
+                        <div style="width: ${colPct}%" class="bg-emerald-700 h-full rounded-l-full"></div>
+                        <div style="width: ${expPct}%" class="bg-orange-500 h-full rounded-r-full"></div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function downloadMonthlyCSV() {
+            const scopedProps = getScopedProperties();
+            const scopedMaint = getScopedMaintenanceLogs();
+            const headers = ['Month', 'Owner/Portfolio', 'Property/Unit', 'City', 'State', 'Tag', 'Tenant', 'Phone', 'Email', 'Lease Type', 'Lease Start', 'Lease End', 'Deposit', 'Monthly Rent', 'Status', 'Amount Paid', 'Payment Date', 'Month Maintenance'];
+            const monthMaintLogs = scopedMaint.filter(m => m.date && m.date.startsWith(activeMonth));
+            const unitMaintMap = {};
+            monthMaintLogs.forEach(m => {
+                unitMaintMap[m.propertyId] = (unitMaintMap[m.propertyId] || 0) + (parseFloat(m.cost) || 0);
+            });
+
+            const rows = scopedProps.map(p => {
+                const mRec = getUnitMonthRecord(p.id, activeMonth);
+                const rent = parseFloat(p.monthlyRent) || 0;
+                const paid = mRec.status === 'On Time' ? (parseFloat(mRec.amountPaid) || rent) : (parseFloat(mRec.amountPaid) || 0);
+                return [
+                    activeMonth,
+                    p.owner || appSettings.owners[0] || 'Personal Portfolio',
+                    p.propertyName,
+                    p.city,
+                    p.state || 'IA',
+                    p.tag || '',
+                    p.tenantName,
+                    p.phone || '',
+                    p.email || '',
+                    p.leaseType || '',
+                    p.leaseStart || '',
+                    p.leaseExpiration || '',
+                    p.securityDeposit || 0,
+                    rent,
+                    mRec.status,
+                    paid,
+                    mRec.paymentDate || '',
+                    unitMaintMap[p.id] || 0
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+            });
+
+            const filePrefix = activeOwner === 'ALL' ? 'All_Portfolios' : activeOwner.replace(/[^a-zA-Z0-9_-]/g, '_');
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const link = document.createElement('a');
+            link.setAttribute('href', encodeURI(csvContent));
+            link.setAttribute('download', `${filePrefix}_Monthly_Report_${activeMonth}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            showToast(`CSV downloaded for ${activeOwner === 'ALL' ? 'All Portfolios' : activeOwner} (${formatMonthDisplay(activeMonth)})`);
+        }
+
+        // Modal Handlers
+        function syncAmountPaidWithStatus() {
+            const status = document.getElementById('payment-status').value;
+            const rent = parseFloat(document.getElementById('monthly-rent').value) || 0;
+            const paidInput = document.getElementById('amount-paid');
+            const dateInput = document.getElementById('payment-date');
+
+            if (status === 'On Time') {
+                paidInput.value = rent;
+                if (!dateInput.value) dateInput.value = `${activeMonth}-01`;
+            } else {
+                paidInput.value = 0;
+                dateInput.value = '';
+            }
+        }
+
+        function openModal(editId = null) {
+            const modal = document.getElementById('property-modal');
+            const title = document.getElementById('modal-title');
+            const subtitle = document.getElementById('modal-month-subtitle');
+            const form = document.getElementById('property-form');
+            form.reset();
+            document.getElementById('record-id').value = '';
+            subtitle.innerText = `Payment & status apply to ${formatMonthDisplay(activeMonth)}`;
+
+            const propCitySelect = document.getElementById('prop-city');
+            propCitySelect.innerHTML = '';
+            appSettings.cities.forEach(city => {
+                propCitySelect.innerHTML += `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`;
+            });
+
+            const propOwnerSelect = document.getElementById('prop-owner');
+            propOwnerSelect.innerHTML = '';
+            appSettings.owners.forEach(owner => {
+                propOwnerSelect.innerHTML += `<option value="${escapeHtml(owner)}">${escapeHtml(owner)}</option>`;
+            });
+
+            const propTagSelect = document.getElementById('prop-tag');
+            propTagSelect.innerHTML = '';
+            appSettings.tags.forEach(tag => {
+                propTagSelect.innerHTML += `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`;
+            });
+
+            if (editId) {
+                title.innerText = 'Edit Property & Tenant';
+                const prop = properties.find(p => p.id === editId);
+                if (prop) {
+                    const mRec = getUnitMonthRecord(prop.id, activeMonth);
+                    document.getElementById('record-id').value = prop.id;
+                    document.getElementById('prop-name').value = prop.propertyName;
+                    document.getElementById('prop-owner').value = prop.owner || appSettings.owners[0];
+                    document.getElementById('prop-city').value = prop.city || appSettings.cities[0];
+                    document.getElementById('prop-state').value = prop.state || 'IA';
+                    document.getElementById('prop-tag').value = prop.tag || appSettings.tags[0];
+                    document.getElementById('doc-link').value = prop.docLink || '';
+                    document.getElementById('tenant-name').value = prop.tenantName;
+                    document.getElementById('tenant-phone').value = prop.phone || '';
+                    document.getElementById('tenant-email').value = prop.email || '';
+                    document.getElementById('lease-type').value = prop.leaseType || 'Fixed Lease';
+                    document.getElementById('lease-start').value = prop.leaseStart || '';
+                    document.getElementById('lease-expiration').value = prop.leaseExpiration || '';
+                    document.getElementById('monthly-rent').value = prop.monthlyRent;
+                    document.getElementById('security-deposit').value = prop.securityDeposit || '';
+                    document.getElementById('payment-status').value = mRec.status;
+                    document.getElementById('amount-paid').value = mRec.amountPaid;
+                    document.getElementById('payment-date').value = mRec.paymentDate || '';
+                    document.getElementById('due-date').value = prop.dueDate || '1st of Month';
+                    document.getElementById('unit-notes').value = prop.notes || '';
+                    document.getElementById('has-pet').checked = !!prop.hasPet;
+                    document.getElementById('has-insurance').checked = !!prop.hasInsurance;
+                }
+            } else {
+                title.innerText = 'Add Property & Tenant';
+                document.getElementById('due-date').value = '1st of Month';
+                document.getElementById('prop-state').value = 'IA';
+                document.getElementById('prop-owner').value = activeOwner !== 'ALL' ? activeOwner : appSettings.owners[0];
+                document.getElementById('payment-status').value = 'Pending';
+                document.getElementById('amount-paid').value = 0;
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('property-modal').classList.add('hidden');
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const id = document.getElementById('record-id').value;
+            const propertyName = document.getElementById('prop-name').value.trim();
+            const owner = document.getElementById('prop-owner').value;
+            const city = document.getElementById('prop-city').value;
+            const state = document.getElementById('prop-state').value.trim();
+            const tag = document.getElementById('prop-tag').value;
+            const docLink = document.getElementById('doc-link').value.trim();
+            const tenantName = document.getElementById('tenant-name').value.trim();
+            const phone = document.getElementById('tenant-phone').value.trim();
+            const email = document.getElementById('tenant-email').value.trim();
+            const leaseType = document.getElementById('lease-type').value;
+            const leaseStart = document.getElementById('lease-start').value;
+            const leaseExpiration = document.getElementById('lease-expiration').value;
+            const monthlyRent = parseFloat(document.getElementById('monthly-rent').value) || 0;
+            const securityDeposit = parseFloat(document.getElementById('security-deposit').value) || 0;
+            const status = document.getElementById('payment-status').value;
+            const amountPaid = parseFloat(document.getElementById('amount-paid').value) || 0;
+            const paymentDate = document.getElementById('payment-date').value;
+            const dueDate = document.getElementById('due-date').value.trim();
+            const notes = document.getElementById('unit-notes').value.trim();
+            const hasPet = document.getElementById('has-pet').checked;
+            const hasInsurance = document.getElementById('has-insurance').checked;
+
+            ensureMonthRecords(activeMonth);
+
+            if (id) {
+                const prop = properties.find(p => p.id === id);
+                if (prop) {
+                    Object.assign(prop, {
+                        propertyName, owner, city, state, tag, docLink, tenantName,
+                        phone, email, leaseType, leaseStart, leaseExpiration,
+                        monthlyRent, securityDeposit, dueDate, notes, hasPet, hasInsurance
+                    });
+                    monthlyRecords[activeMonth][id] = { status, amountPaid, paymentDate };
+                }
+                showToast('Unit & month payment updated!');
+            } else {
+                const newId = Date.now().toString();
+                properties.push({
+                    id: newId, propertyName, owner, city, state, tag, docLink, tenantName,
+                    phone, email, leaseType, leaseStart, leaseExpiration,
+                    monthlyRent, securityDeposit, dueDate, notes, hasPet, hasInsurance
+                });
+                monthlyRecords[activeMonth][newId] = { status, amountPaid, paymentDate };
+                showToast('New unit added to portfolio!');
+            }
+
+            saveData();
+            renderAll();
+            closeModal();
+        }
+
+        function deleteProperty(id) {
+            const prop = properties.find(p => p.id === id);
+            openConfirmModal(
+                'Delete Property Unit?',
+                `Remove "${prop ? prop.propertyName : 'this unit'}" and all its monthly records?`,
+                () => {
+                    properties = properties.filter(p => p.id !== id);
+                    Object.keys(monthlyRecords).forEach(ym => {
+                        if (monthlyRecords[ym]) delete monthlyRecords[ym][id];
+                    });
+                    saveData();
+                    renderAll();
+                    showToast('Property unit deleted');
+                }
+            );
+        }
+
+        // Bulk / Multi-Unit Add Modal Functions
+        function openBulkModal() {
+            document.getElementById('bulk-form').reset();
+            document.getElementById('bulk-state').value = 'IA';
+            document.getElementById('bulk-modal-subtitle').innerText = `Set shared building details once, then generate or type multiple units for ${formatMonthDisplay(activeMonth)}.`;
+
+            const bulkCity = document.getElementById('bulk-city');
+            bulkCity.innerHTML = '';
+            appSettings.cities.forEach(c => {
+                bulkCity.innerHTML += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`;
+            });
+
+            const bulkOwner = document.getElementById('bulk-owner');
+            bulkOwner.innerHTML = '';
+            appSettings.owners.forEach(o => {
+                bulkOwner.innerHTML += `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`;
+            });
+            bulkOwner.value = activeOwner !== 'ALL' ? activeOwner : appSettings.owners[0];
+
+            const bulkTag = document.getElementById('bulk-tag');
+            bulkTag.innerHTML = '';
+            appSettings.tags.forEach(t => {
+                bulkTag.innerHTML += `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`;
+            });
+            if (appSettings.tags.includes('Multi-Family')) bulkTag.value = 'Multi-Family';
+
+            generateBulkPreset('LETTERS', 4);
+            document.getElementById('bulk-modal').classList.remove('hidden');
+        }
+
+        function closeBulkModal() {
+            document.getElementById('bulk-modal').classList.add('hidden');
+        }
+
+        function updateBulkRowCount() {
+            const count = document.getElementById('bulk-rows-tbody').children.length;
+            document.getElementById('bulk-row-count').innerText = count;
+        }
+
+        function addBulkUnitRow(unitLabel = '') {
+            const tbody = document.getElementById('bulk-rows-tbody');
+            const defRent = document.getElementById('bulk-default-rent').value || '';
+            const defDeposit = document.getElementById('bulk-default-deposit').value || '';
+
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50/80';
+            tr.innerHTML = `
+                <td class="py-2 px-3">
+                    <input type="text" required value="${escapeHtml(unitLabel)}" placeholder="Unit A" class="bulk-unit-label w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="text" placeholder="Tenant Name (or leave vacant)" class="bulk-tenant-name w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="text" placeholder="641-555-..." class="bulk-tenant-phone w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="number" min="0" step="0.01" value="${escapeHtml(defRent)}" placeholder="1150" class="bulk-unit-rent w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="number" min="0" step="0.01" value="${escapeHtml(defDeposit)}" placeholder="1150" class="bulk-unit-deposit w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:bg-white">
+                </td>
+                <td class="py-2 px-2">
+                    <select class="bulk-unit-status w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-700">
+                        <option value="Pending">🟡 Pending</option>
+                        <option value="On Time">🟢 On Time</option>
+                        <option value="Late">🔴 Late</option>
+                    </select>
+                </td>
+                <td class="py-2 px-2 text-center">
+                    <div class="flex items-center justify-center gap-2">
+                        <input type="checkbox" title="Has Pet" class="bulk-unit-pet w-3.5 h-3.5 accent-indigo-600 rounded cursor-pointer">
+                        <input type="checkbox" title="Renter's Insurance" class="bulk-unit-ins w-3.5 h-3.5 accent-sky-600 rounded cursor-pointer">
+                    </div>
+                </td>
+                <td class="py-2 px-2 text-right">
+                    <button type="button" onclick="this.closest('tr').remove(); updateBulkRowCount();" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center" title="Remove row">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            updateBulkRowCount();
+        }
+
+        function generateBulkPreset(mode, count) {
+            const tbody = document.getElementById('bulk-rows-tbody');
+            tbody.innerHTML = '';
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            for (let i = 0; i < count; i++) {
+                let label = '';
+                if (mode === 'LETTERS') label = `Unit ${letters[i] || (i + 1)}`;
+                else if (mode === 'NUMBERS') label = `Unit ${i + 1}`;
+                else if (mode === '100S') label = `Unit ${101 + i}`;
+                addBulkUnitRow(label);
+            }
+        }
+
+        function applyBulkDefaultsToBlankRows() {
+            const defRent = document.getElementById('bulk-default-rent').value;
+            const defDeposit = document.getElementById('bulk-default-deposit').value;
+            document.querySelectorAll('#bulk-rows-tbody tr').forEach(tr => {
+                const rentInput = tr.querySelector('.bulk-unit-rent');
+                const depInput = tr.querySelector('.bulk-unit-deposit');
+                if (rentInput && !rentInput.dataset.edited) rentInput.value = defRent;
+                if (depInput && !depInput.dataset.edited) depInput.value = defDeposit;
+            });
+        }
+
+        function handleBulkSubmit(event) {
+            event.preventDefault();
+            const baseAddress = document.getElementById('bulk-base-address').value.trim();
+            const city = document.getElementById('bulk-city').value;
+            const state = document.getElementById('bulk-state').value.trim() || 'IA';
+            const owner = document.getElementById('bulk-owner').value;
+            const tag = document.getElementById('bulk-tag').value;
+            const leaseType = document.getElementById('bulk-default-lease').value;
+            const defRent = parseFloat(document.getElementById('bulk-default-rent').value) || 0;
+            const defDeposit = parseFloat(document.getElementById('bulk-default-deposit').value) || 0;
+
+            const rows = Array.from(document.querySelectorAll('#bulk-rows-tbody tr'));
+            if (rows.length === 0) {
+                showToast('Please add at least one unit row');
+                return;
+            }
+
+            ensureMonthRecords(activeMonth);
+            let addedCount = 0;
+
+            rows.forEach((tr, idx) => {
+                const unitLabel = tr.querySelector('.bulk-unit-label').value.trim();
+                if (!unitLabel) return;
+
+                const fullPropertyName = baseAddress ? `${baseAddress}, ${unitLabel}` : unitLabel;
+                const tenantName = tr.querySelector('.bulk-tenant-name').value.trim();
+                const phone = tr.querySelector('.bulk-tenant-phone').value.trim();
+                const rentVal = tr.querySelector('.bulk-unit-rent').value;
+                const depVal = tr.querySelector('.bulk-unit-deposit').value;
+                const monthlyRent = rentVal !== '' ? (parseFloat(rentVal) || 0) : defRent;
+                const securityDeposit = depVal !== '' ? (parseFloat(depVal) || 0) : defDeposit;
+                const status = tr.querySelector('.bulk-unit-status').value;
+                const hasPet = tr.querySelector('.bulk-unit-pet').checked;
+                const hasInsurance = tr.querySelector('.bulk-unit-ins').checked;
+
+                const newId = `${Date.now()}_${idx}`;
+                properties.push({
+                    id: newId,
+                    propertyName: fullPropertyName,
+                    owner,
+                    city,
+                    state,
+                    tag,
+                    docLink: '',
+                    tenantName,
+                    phone,
+                    email: '',
+                    leaseType,
+                    leaseStart: '',
+                    leaseExpiration: '',
+                    monthlyRent,
+                    securityDeposit,
+                    dueDate: '1st of Month',
+                    notes: tenantName ? '' : 'Vacant unit',
+                    hasPet,
+                    hasInsurance
+                });
+
+                monthlyRecords[activeMonth][newId] = {
+                    status,
+                    amountPaid: status === 'On Time' ? monthlyRent : 0,
+                    paymentDate: status === 'On Time' ? `${activeMonth}-01` : ''
+                };
+                addedCount++;
+            });
+
+            saveData();
+            renderAll();
+            closeBulkModal();
+            showToast(`Added ${addedCount} unit${addedCount === 1 ? '' : 's'} at ${baseAddress || 'building'}!`);
+        }
+
+        // Maintenance Functions
+        function populateMaintPropertyDropdown() {
+            const select = document.getElementById('maint-prop-id');
+            select.innerHTML = '';
+            const scopedProps = getScopedProperties();
+            const listToUse = scopedProps.length > 0 ? scopedProps : properties;
+            listToUse.forEach(p => {
+                select.innerHTML += `<option value="${p.id}">${escapeHtml(p.propertyName)} — ${escapeHtml(p.owner || appSettings.owners[0])} (${escapeHtml(p.city)})</option>`;
+            });
+        }
+
+        function openMaintModal() {
+            document.getElementById('maint-form').reset();
+            document.getElementById('maint-date').value = `${activeMonth}-01`;
+            document.getElementById('maint-modal').classList.remove('hidden');
+        }
+
+        function closeMaintModal() {
+            document.getElementById('maint-modal').classList.add('hidden');
+        }
+
+        function handleMaintSubmit(event) {
+            event.preventDefault();
+            const propertyId = document.getElementById('maint-prop-id').value;
+            const issue = document.getElementById('maint-issue').value.trim();
+            const cost = parseFloat(document.getElementById('maint-cost').value) || 0;
+            const date = document.getElementById('maint-date').value;
+            const status = document.getElementById('maint-status').value;
+
+            maintenanceLogs.push({
+                id: 'm_' + Date.now(),
+                propertyId,
+                issue,
+                cost,
+                date,
+                status
+            });
+
+            saveData();
+            renderAll();
+            closeMaintModal();
+            showToast('Maintenance expense logged!');
+        }
+
+        function deleteMaintenance(id) {
+            maintenanceLogs = maintenanceLogs.filter(m => m.id !== id);
+            saveData();
+            renderAll();
+            showToast('Expense log removed');
+        }
+
+        function renderMaintenanceTable() {
+            const tbody = document.getElementById('maint-table-body');
+            if (!tbody) return;
+            const filterMode = document.getElementById('maint-period-filter')?.value || 'ACTIVE_MONTH';
+            tbody.innerHTML = '';
+
+            const scopedMaint = getScopedMaintenanceLogs();
+
+            const logs = filterMode === 'ACTIVE_MONTH'
+                ? scopedMaint.filter(m => m.date && m.date.startsWith(activeMonth))
+                : scopedMaint;
+
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">No maintenance expenses found for this selection.</td></tr>`;
+                return;
+            }
+
+            logs.forEach(m => {
+                const prop = properties.find(p => p.id === m.propertyId);
+                const propName = prop ? prop.propertyName : 'Unknown Unit';
+                const propOwner = prop ? (prop.owner || appSettings.owners[0]) : '-';
+                const propCity = prop ? prop.city : '-';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition border-b border-slate-100 last:border-none";
+
+                const statusBadge = m.status === 'Completed'
+                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Completed</span>`
+                    : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`;
+
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 font-semibold text-slate-900">${escapeHtml(propName)}</td>
+                    <td class="py-3.5 px-3 text-slate-700 font-medium">${escapeHtml(propOwner)}</td>
+                    <td class="py-3.5 px-3 text-slate-600">${escapeHtml(propCity)}</td>
+                    <td class="py-3.5 px-3 text-slate-700">${escapeHtml(m.issue)}</td>
+                    <td class="py-3.5 px-3 text-xs text-slate-500">${escapeHtml(m.date)}</td>
+                    <td class="py-3.5 px-3 font-bold text-slate-900">${formatCurrency(m.cost)}</td>
+                    <td class="py-3.5 px-3">${statusBadge}</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <button onclick="deleteMaintenance('${m.id}')" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition inline-flex items-center justify-center text-xs" title="Delete Expense">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Settings Modal
+        function openSettingsModal() {
+            document.getElementById('setting-title').value = appSettings.title;
+            document.getElementById('setting-subtitle').value = appSettings.subtitle;
+            document.getElementById('setting-owners').value = appSettings.owners.join(', ');
+            document.getElementById('setting-cities').value = appSettings.cities.join(', ');
+            document.getElementById('setting-tags').value = appSettings.tags.join(', ');
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function handleSettingsSubmit(event) {
+            event.preventDefault();
+            const title = document.getElementById('setting-title').value.trim();
+            const subtitle = document.getElementById('setting-subtitle').value.trim();
+            const owners = document.getElementById('setting-owners').value.split(',').map(o => o.trim()).filter(Boolean);
+            const cities = document.getElementById('setting-cities').value.split(',').map(c => c.trim()).filter(Boolean);
+            const tags = document.getElementById('setting-tags').value.split(',').map(t => t.trim()).filter(Boolean);
+
+            if (owners.length === 0 || cities.length === 0 || tags.length === 0) {
+                showToast('Please enter at least one owner, city, and tag');
+                return;
+            }
+
+            appSettings.title = title;
+            appSettings.subtitle = subtitle;
+            appSettings.owners = owners;
+            appSettings.cities = cities;
+            appSettings.tags = tags;
+
+            if (activeOwner !== 'ALL' && !appSettings.owners.includes(activeOwner)) {
+                activeOwner = 'ALL';
+            }
+
+            saveData();
+            applySettingsToUI();
+            populateOwnerDropdowns();
+            populateCityDropdowns();
+            populateTagDropdowns();
+            renderAll();
+            closeSettingsModal();
+            showToast('Portfolio settings updated!');
+        }
+
+        // Custom Confirm Dialog
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-message').innerText = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        // Export / Import JSON Backup
+        function exportData() {
+            const data = {
+                version: '2.1',
+                exportedAt: new Date().toISOString(),
+                activeMonth: activeMonth,
+                activeOwner: activeOwner,
+                settings: appSettings,
+                properties: properties,
+                monthlyRecords: monthlyRecords,
+                maintenance: maintenanceLogs
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `property_manager_backup_${activeMonth}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('Full portfolio & monthly backup exported!');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const fileReader = new FileReader();
+            fileReader.readAsText(file, "UTF-8");
+            fileReader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.properties && Array.isArray(parsed.properties)) {
+                        properties = parsed.properties;
+                        if (parsed.monthlyRecords) monthlyRecords = parsed.monthlyRecords;
+                        if (parsed.maintenance) maintenanceLogs = parsed.maintenance;
+                        if (parsed.settings) {
+                            appSettings = parsed.settings;
+                            if (!appSettings.owners || appSettings.owners.length === 0) {
+                                appSettings.owners = [...DEFAULT_OWNERS];
+                            }
+                        }
+                        if (parsed.activeMonth) activeMonth = parsed.activeMonth;
+                        if (parsed.activeOwner) activeOwner = parsed.activeOwner;
+
+                        properties.forEach(p => {
+                            if (!p.owner) p.owner = appSettings.owners[0] || 'Personal Portfolio';
+                        });
+
+                        ensureMonthRecords(activeMonth);
+                        saveData();
+                        updateMonthHeaderUI();
+                        applySettingsToUI();
+                        populateOwnerDropdowns();
+                        populateCityDropdowns();
+                        populateTagDropdowns();
+                        renderAll();
+                        showToast('Portfolio & monthly records imported!');
+                    } else {
+                        showToast('Invalid backup file format');
+                    }
+                } catch (err) {
+                    showToast('Error reading JSON backup file');
+                }
+                event.target.value = '';
+            };
+        }
+
+        function formatCurrency(val) {
+            return '$' + (parseFloat(val) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.toString()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toast-msg');
+            msg.innerText = message;
+            toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
